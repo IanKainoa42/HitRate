@@ -13,6 +13,9 @@ struct CoachingApp: Identifiable {
     var storeURL: URL { URL(string: "https://apps.apple.com/app/id\(id)")! }
 
     static let others: [CoachingApp] = [
+        CoachingApp(id: "6823235453", name: "StuntScope",
+                    tagline: "Record a stunt or tumbling pass. The replay opens the moment you stop.",
+                    systemImage: "video.badge.waveform", price: "Free right now"),
         CoachingApp(id: "6759989262", name: "FormationFlow",
                     tagline: "Plan formations and transitions, animate them, export a printable playbook.",
                     systemImage: "circle.grid.3x3", price: "Free"),
@@ -26,6 +29,59 @@ struct CoachingApp: Identifiable {
                     tagline: "Draw on any video with Apple Pencil. Mark up stunts and tumbling frame by frame.",
                     systemImage: "pencil.and.scribble", price: "$4.99")
     ]
+}
+
+/// Pinned on Home until dismissed. StuntScope 1.0 is free on the App Store for a
+/// limited time; a subscription is planned later.
+struct StuntScopePromoBanner: View {
+    @AppStorage("dismissedStuntScopeFreePromo") private var dismissed = false
+    @Environment(\.openURL) private var openURL
+
+    private static let storeURL = URL(string: "https://apps.apple.com/app/id6823235453")!
+
+    var body: some View {
+        if !dismissed {
+            HStack(alignment: .center, spacing: 8) {
+                Button { openURL(Self.storeURL) } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "video.badge.waveform")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(Theme.accentText)
+                            .frame(width: 40, height: 40)
+                            .background(Theme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("StuntScope")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(Theme.label)
+                            Text("FREE RIGHT NOW")
+                                .font(.system(size: 11, weight: .heavy))
+                                .tracking(0.6)
+                                .foregroundStyle(Theme.accent)
+                            Text("Record a stunt or tumbling pass. The replay opens the moment you stop.")
+                                .font(.system(size: 13))
+                                .foregroundStyle(Theme.label2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("StuntScope, free right now. Opens the App Store.")
+
+                Button { dismissed = true } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Theme.label2)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss StuntScope announcement")
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .wellBackground(cornerRadius: 14)
+        }
+    }
 }
 
 /// Training-floor register list of the rest of the toolkit. Rows open the App Store.

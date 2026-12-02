@@ -236,6 +236,8 @@ struct HomeView: View {
 
             ScrollView {
                 VStack(spacing: 9) {
+                    StuntScopePromoBanner()
+
                     // What you owe this week, above the numbers. Outside the
                     // `hasData` branch on purpose — the athlete who hasn't
                     // started is exactly who needs to see the target — and
