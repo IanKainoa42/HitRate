@@ -61,8 +61,9 @@ final class Haptics {
         if let e = engine { return e }
         let e = try CHHapticEngine()
         e.playsHapticsOnly = true
-        e.resetHandler = { [weak self] in self?.engine = nil }
-        e.stoppedHandler = { [weak self] _ in self?.engine = nil }
+        // Core Haptics calls these off the main thread; `engine` is only touched on main.
+        e.resetHandler = { [weak self] in DispatchQueue.main.async { self?.engine = nil } }
+        e.stoppedHandler = { [weak self] _ in DispatchQueue.main.async { self?.engine = nil } }
         try e.start()
         engine = e
         return e
