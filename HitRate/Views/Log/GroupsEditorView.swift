@@ -603,7 +603,7 @@ struct SkillOutcomesEditor: View {
 
     private func labelBinding(_ i: Int) -> Binding<String> {
         Binding(get: { i < defs.count ? defs[i].label : "" },
-                set: { defs[i].label = $0; commit() })
+                set: { guard i < defs.count else { return }; defs[i].label = $0; commit() })
     }
 
     var body: some View {
@@ -716,7 +716,7 @@ struct OutcomeTemplateEditor: View {
 
     private func labelBinding(_ i: Int) -> Binding<String> {
         Binding(get: { i < defs.count ? defs[i].label : "" },
-                set: { defs[i].label = $0; commit() })
+                set: { guard i < defs.count else { return }; defs[i].label = $0; commit() })
     }
 
     var body: some View {
