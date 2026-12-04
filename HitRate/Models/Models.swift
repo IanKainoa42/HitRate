@@ -692,6 +692,15 @@ final class StuntGroup {
         typeLabelRaw = name
     }
 
+    /// True when giving this skill the outcome list `newDefs` would change how
+    /// its logged reps read. An `Attempt` stores a slot index into the skill's
+    /// current list, not an outcome, so a different list means a different
+    /// outcome, credit and hit rate for reps already thrown. The editor
+    /// confirms before it applies such a change.
+    func rereadsLoggedReps(switchingTo newDefs: [OutcomeDef]) -> Bool {
+        !attempts.isEmpty && newDefs != outcomeDefs
+    }
+
     // MARK: Flexible outcome list (label + color + credit)
 
     /// The skill's outcome tap targets, resolved: decoded per-skill list, else
