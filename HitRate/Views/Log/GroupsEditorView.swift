@@ -30,6 +30,8 @@ struct GroupsEditorView: View {
 
     // Swipe-deleted group/team awaiting confirmation (only when it has reps).
     @State private var pendingDelete: StuntGroup?
+    // A skill-type switch awaiting confirmation (only when it would re-read logged reps).
+    @State private var pendingTypeChange: PendingTypeChange?
     // Swipe-deleted athlete / stunt group awaiting confirmation (only with reps).
     @State private var pendingSubjectDelete: Subject?
     @State private var editingOutcomesFor: StuntGroup?
@@ -57,7 +59,9 @@ struct GroupsEditorView: View {
 
     /// The active folder's user-made skill types (reusable outcome sets).
     private var customTypes: [OutcomeTemplate] {
-        (currentTeam?.outcomeTemplates ?? []).sorted { $0.orderIndex < $1.orderIndex }
+        (currentTeam?.outcomeTemplates ?? [])
+            .filter { $0.deletedAt == nil }
+            .sorted { $0.orderIndex < $1.orderIndex }
     }
 
     // Bucket wording for the active folder (its `itemNoun` override, else the
@@ -99,8 +103,7 @@ struct GroupsEditorView: View {
                                 Section("United") {
                                     ForEach(SkillCategory.allCases, id: \.self) { c in
                                         Button {
-                                            g.applyCategory(c)
-                                            try? context.save()
+                                            requestType(.category(c), for: g)
                                         } label: {
                                             Label(c.displayName, systemImage: c.icon)
                                         }
@@ -110,8 +113,7 @@ struct GroupsEditorView: View {
                                     Section("Your types") {
                                         ForEach(customTypes) { t in
                                             Button {
-                                                g.applyCustomType(name: t.name, defs: t.defs)
-                                                try? context.save()
+                                                requestType(.custom(name: t.name, defs: t.defs), for: g)
                                             } label: {
                                                 Label(t.name, systemImage: "square.on.square")
                                             }
@@ -120,8 +122,7 @@ struct GroupsEditorView: View {
                                 }
                                 Section {
                                     Button {
-                                        g.applyCustomType(name: "Other", defs: OutcomeTemplate.otherDefs)
-                                        try? context.save()
+                                        requestType(.custom(name: "Other", defs: OutcomeTemplate.otherDefs), for: g)
                                     } label: {
                                         Label("Other (good / bad)", systemImage: "circle.dashed")
                                     }
@@ -293,6 +294,20 @@ struct GroupsEditorView: View {
                 Text("This \(noun) and its \(g.attempts.count) logged reps move to the Trash. Restore them anytime from Data Management.")
             }
             .alert(
+                "Change \(pendingTypeChange?.group.displayName ?? "") to \(pendingTypeChange?.choice.name ?? "")?",
+                isPresented: Binding(
+                    get: { pendingTypeChange != nil },
+                    set: { if !$0 { pendingTypeChange = nil } }),
+                presenting: pendingTypeChange
+            ) { change in
+                Button("Change Type", role: .destructive) {
+                    applyType(change.choice, to: change.group)
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { change in
+                Text("This \(noun) has \(change.group.attempts.count) logged reps. Each rep keeps its position in the outcome list, so it will be read against the \(change.choice.name) outcomes. Hit rate, streaks and history change with it.")
+            }
+            .alert(
                 "Remove \(pendingSubjectDelete?.displayName ?? "")?",
                 isPresented: Binding(
                     get: { pendingSubjectDelete != nil },
@@ -358,6 +373,25 @@ struct GroupsEditorView: View {
     /// Soft-delete: the skill + its reps move to the Trash, kept and restorable.
     private func softDelete(_ g: StuntGroup) {
         g.deletedAt = .now
+        try? context.save()
+    }
+
+    /// Switching a skill's type swaps the outcome list under its logged reps
+    /// (a rep stores a slot index, not an outcome). When that would change how
+    /// existing reps read, confirm first; otherwise apply on the spot.
+    private func requestType(_ choice: SkillTypeChoice, for g: StuntGroup) {
+        if g.rereadsLoggedReps(switchingTo: choice.defs) {
+            pendingTypeChange = PendingTypeChange(group: g, choice: choice)
+        } else {
+            applyType(choice, to: g)
+        }
+    }
+
+    private func applyType(_ choice: SkillTypeChoice, to g: StuntGroup) {
+        switch choice {
+        case .category(let c): g.applyCategory(c)
+        case .custom(let name, let defs): g.applyCustomType(name: name, defs: defs)
+        }
         try? context.save()
     }
 
@@ -491,7 +525,10 @@ struct GroupsEditorView: View {
 
     private func deleteType(_ t: OutcomeTemplate) {
         withAnimation {
-            context.delete(t)
+            // Soft delete, like a skill: the tombstone syncs, so the type stays
+            // gone on every device. A hard delete left the cloud copy behind and
+            // the next sync brought the type back.
+            t.deletedAt = .now
             for (i, x) in customTypes.enumerated() { x.orderIndex = i }
             try? context.save()
         }
@@ -573,6 +610,33 @@ struct GroupsEditorView: View {
 
 }
 
+/// A skill type picked from the type menu: a United category or a custom
+/// outcome set (one of the folder's own types, or the built-in "Other").
+private enum SkillTypeChoice {
+    case category(SkillCategory)
+    case custom(name: String, defs: [OutcomeDef])
+
+    var name: String {
+        switch self {
+        case .category(let c): return c.displayName
+        case .custom(let name, _): return name
+        }
+    }
+
+    /// The outcome list the skill ends up with.
+    var defs: [OutcomeDef] {
+        switch self {
+        case .category(let c): return c.defaultOutcomeDefs
+        case .custom(_, let defs): return defs
+        }
+    }
+}
+
+private struct PendingTypeChange {
+    let group: StuntGroup
+    let choice: SkillTypeChoice
+}
+
 /// Per-skill outcome editor — the flexible outcome list. Each outcome is a
 /// label + a palette color + a credit weight (Hit 100 / Decent 67 / Rough 33 /
 /// Miss 0). Color is independent of credit (a blue "Balk" can still be a miss);
@@ -586,9 +650,19 @@ struct SkillOutcomesEditor: View {
     let group: StuntGroup
 
     @State private var defs: [OutcomeDef] = []
+    @State private var confirmingReset = false
 
     private func commit() {
         group.setOutcomeDefs(defs)
+        try? context.save()
+    }
+
+    /// Back to the category: its preset outcomes, its type name and its
+    /// execution drivers (a custom type's label goes with its list).
+    private func resetToPreset() {
+        defs = group.category.defaultOutcomeDefs
+        group.outcomeDefsRaw = ""
+        group.typeLabelRaw = ""
         try? context.save()
     }
 
@@ -603,7 +677,7 @@ struct SkillOutcomesEditor: View {
 
     private func labelBinding(_ i: Int) -> Binding<String> {
         Binding(get: { i < defs.count ? defs[i].label : "" },
-                set: { defs[i].label = $0; commit() })
+                set: { guard i < defs.count else { return }; defs[i].label = $0; commit() })
     }
 
     var body: some View {
@@ -675,9 +749,11 @@ struct SkillOutcomesEditor: View {
 
                 Section {
                     Button(role: .destructive) {
-                        defs = group.category.defaultOutcomeDefs
-                        group.outcomeDefsRaw = ""
-                        try? context.save()
+                        if group.rereadsLoggedReps(switchingTo: group.category.defaultOutcomeDefs) {
+                            confirmingReset = true
+                        } else {
+                            resetToPreset()
+                        }
                     } label: {
                         Label("Reset to \(group.category.displayName) preset",
                               systemImage: "arrow.counterclockwise")
@@ -695,6 +771,12 @@ struct SkillOutcomesEditor: View {
                 }
             }
             .onAppear { defs = group.outcomeDefs }
+            .alert("Reset to \(group.category.displayName) preset?", isPresented: $confirmingReset) {
+                Button("Reset", role: .destructive) { resetToPreset() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("\(group.displayName) has \(group.attempts.count) logged reps. Each rep keeps its position in the outcome list, so it will be read against the preset outcomes. Hit rate, streaks and history change with it.")
+            }
         }
     }
 }
@@ -716,7 +798,7 @@ struct OutcomeTemplateEditor: View {
 
     private func labelBinding(_ i: Int) -> Binding<String> {
         Binding(get: { i < defs.count ? defs[i].label : "" },
-                set: { defs[i].label = $0; commit() })
+                set: { guard i < defs.count else { return }; defs[i].label = $0; commit() })
     }
 
     var body: some View {

@@ -23,7 +23,7 @@ struct ExecutionSheet: View {
     private var drivers: [ExecutionDriver] { attempt.group?.executionDrivers ?? [] }
     private var skillName: String { attempt.group?.displayName ?? "Skill" }
     private var outcomeWord: String { attempt.outcomeDef?.label ?? "—" }
-    private var heldCount: Int { drivers.count - lost.count }
+    private var heldCount: Int { drivers.filter { !lost.contains($0.key) }.count }
 
     var body: some View {
         NavigationStack {

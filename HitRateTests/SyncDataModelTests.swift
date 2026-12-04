@@ -131,6 +131,24 @@ final class SyncDataModelTests: XCTestCase {
                        "the flush guard cannot see this — the queue prune is not optional")
     }
 
+    /// A rep stores a slot index into its skill's outcome list. Swapping the
+    /// list under logged reps changes what they mean, so the skills editor asks
+    /// first. This is the rule it asks with.
+    func testSwitchingOutcomeListIsFlaggedOnlyWhenLoggedRepsWouldBeReread() throws {
+        let (container, attempt) = try loggedRep()
+        let group = try XCTUnwrap(attempt.group)
+
+        XCTAssertFalse(group.rereadsLoggedReps(switchingTo: group.outcomeDefs),
+                       "the same list re-reads nothing")
+        XCTAssertTrue(group.rereadsLoggedReps(switchingTo: OutcomeTemplate.otherDefs),
+                      "a different list under a logged rep has to be confirmed")
+
+        let unused = StuntGroup(name: "Tuck", number: 2, orderIndex: 1)
+        container.mainContext.insert(unused)
+        XCTAssertFalse(unused.rereadsLoggedReps(switchingTo: OutcomeTemplate.otherDefs),
+                       "no reps, nothing to re-read")
+    }
+
     /// One logged rep in a live folder, saved. Hands the CONTAINER back, not
     /// just the context: let it go out of scope and the store is torn down
     /// under the models, which traps rather than failing an assertion.

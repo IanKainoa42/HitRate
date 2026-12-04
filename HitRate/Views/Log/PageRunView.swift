@@ -106,10 +106,14 @@ struct PageRunView: View {
     // MARK: Pockets
 
     private var pocketGrid: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3),
-                  spacing: 8) {
+        // One pass over the session's reps for every pocket, not one pass per pocket.
+        let counts = session.attempts.reduce(into: [ObjectIdentifier: Int]()) { counts, a in
+            if let g = a.group { counts[ObjectIdentifier(g), default: 0] += 1 }
+        }
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3),
+                         spacing: 8) {
             ForEach(slots, id: \.persistentModelID) { g in
-                pocket(g)
+                pocket(g, count: counts[ObjectIdentifier(g)] ?? 0)
             }
             ForEach(0..<max(0, PracticePage.capacity - slots.count), id: \.self) { _ in
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -120,8 +124,7 @@ struct PageRunView: View {
         }
     }
 
-    private func pocket(_ g: StuntGroup) -> some View {
-        let count = session.attempts.filter { $0.group === g }.count
+    private func pocket(_ g: StuntGroup, count: Int) -> some View {
         let loggable = armedSlot(for: g) != nil
         // A gesture view, not a Button — house rule from the capture grid
         // (a Button fires on release even after a hold).
