@@ -59,7 +59,9 @@ struct GroupsEditorView: View {
 
     /// The active folder's user-made skill types (reusable outcome sets).
     private var customTypes: [OutcomeTemplate] {
-        (currentTeam?.outcomeTemplates ?? []).sorted { $0.orderIndex < $1.orderIndex }
+        (currentTeam?.outcomeTemplates ?? [])
+            .filter { $0.deletedAt == nil }
+            .sorted { $0.orderIndex < $1.orderIndex }
     }
 
     // Bucket wording for the active folder (its `itemNoun` override, else the
@@ -523,7 +525,10 @@ struct GroupsEditorView: View {
 
     private func deleteType(_ t: OutcomeTemplate) {
         withAnimation {
-            context.delete(t)
+            // Soft delete, like a skill: the tombstone syncs, so the type stays
+            // gone on every device. A hard delete left the cloud copy behind and
+            // the next sync brought the type back.
+            t.deletedAt = .now
             for (i, x) in customTypes.enumerated() { x.orderIndex = i }
             try? context.save()
         }

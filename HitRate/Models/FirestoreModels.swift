@@ -52,6 +52,7 @@ struct FTemplate: Codable {
     var name: String
     var defsRaw: String
     var orderIndex: Int
+    var deletedAt: Date?
     var updatedAt: Date
 }
 

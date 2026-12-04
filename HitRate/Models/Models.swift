@@ -1121,6 +1121,9 @@ final class OutcomeTemplate {
     var defsRaw: String = ""
     var orderIndex: Int
     var createdAt: Date
+    /// Soft-delete tombstone, synced like a skill's, so a deleted type stays
+    /// deleted on every device. Additive with a default → lightweight migration.
+    var deletedAt: Date? = nil
     var team: Team?
 
     init(name: String, defs: [OutcomeDef] = [], orderIndex: Int,

@@ -453,7 +453,7 @@ final class SyncEngine: ObservableObject {
         let doc = FTemplate(
             id: id, teamId: teamID, name: template.name,
             defsRaw: template.defsRaw, orderIndex: template.orderIndex,
-            updatedAt: .now
+            deletedAt: template.deletedAt, updatedAt: .now
         )
         return setDoc(teamDoc(teamID).collection("templates").document(id), doc,
                       key: templateKey(teamID, id), fingerprint: templateFingerprint(template, teamID: teamID))
@@ -1093,12 +1093,15 @@ final class SyncEngine: ObservableObject {
               let uuid = UUID(uuidString: idStr), let team = team(remote.teamId) else { return }
         let existing = (try? context.fetch(FetchDescriptor<OutcomeTemplate>(
             predicate: #Predicate { $0.id == uuid })))?.first
+        // A type deleted before this device ever saw it: nothing to mirror.
+        if existing == nil, remote.deletedAt != nil { return }
         let template = existing ?? OutcomeTemplate(name: remote.name, orderIndex: remote.orderIndex, id: uuid)
         if existing == nil { template.team = team; context.insert(template) }
         var changed = existing == nil
         if template.name != remote.name { template.name = remote.name; changed = true }
         if template.defsRaw != remote.defsRaw { template.defsRaw = remote.defsRaw; changed = true }
         if template.orderIndex != remote.orderIndex { template.orderIndex = remote.orderIndex; changed = true }
+        if template.deletedAt != remote.deletedAt { template.deletedAt = remote.deletedAt; changed = true }
         if template.team?.id != team.id { template.team = team; changed = true }
         if acknowledged {
             syncedFingerprints[templateKey(remote.teamId, idStr)] = templateFingerprint(template, teamID: remote.teamId)
@@ -1826,7 +1829,7 @@ final class SyncEngine: ObservableObject {
     }
 
     private func templateFingerprint(_ template: OutcomeTemplate, teamID: String) -> String {
-        stamp(teamID, template.name, template.defsRaw, template.orderIndex)
+        stamp(teamID, template.name, template.defsRaw, template.orderIndex, template.deletedAt)
     }
 
     private func assignmentFingerprint(_ assignment: Assignment, teamID: String) -> String {
