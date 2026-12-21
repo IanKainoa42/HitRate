@@ -7,13 +7,13 @@ on track 1 with phases, a rating, a full takeoff speed, a stroke and 4 pose fram
 
 **This file is mirrored byte-for-byte in two repos and must stay identical:**
 
-- FlightFilter: `Fixtures/TumbleTransfer/v1-golden.json` (writer: `FlightFilter/Services/TumbleExchange.swift`)
+- FlightFilter: `Fixtures/TumbleTransfer/v1-golden.json` (writer: `Packages/FlightCore/Sources/FlightCore/Services/TumbleExchange.swift`)
 - HitRate: `Fixtures/TumbleTransfer/v1-golden.json` (reader: `HitRate/Utilities/TumbleArchive.swift`)
 
 Both repos' tests pin its SHA-256:
 
 ```
-f18af990901ecd9016cbd639412d413dbe7b65c691b1f7389b4f7343a27c29b4
+a73404a9ec872f1213b85238d3b36b8229bb254ae4a7e27c8a04560b9b10af6d
 ```
 
 ## Changing the format

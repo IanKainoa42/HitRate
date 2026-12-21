@@ -10,13 +10,13 @@
         "takeoffFrameIndex" : 3,
         "zone" : {
           "inBand" : [
-            -18,
-            0
+            -5,
+            5
           ],
           "kind" : "handspring",
           "outBand" : [
-            26,
-            31
+            35,
+            45
           ]
         }
       },
