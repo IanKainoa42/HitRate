@@ -8,7 +8,7 @@ import XCTest
 /// (see `Fixtures/TumbleTransfer/README.md`). If the hash test fails, the copies drifted: update
 /// the fixture and `goldenSHA256` in FlightFilter AND HitRate together. (IAN-612)
 final class TumbleArchiveTests: XCTestCase {
-    static let goldenSHA256 = "f3672647a54afb3ef1d1a77487bc860937ccb9a71b501fc2bc163f61db17bc24"
+    static let goldenSHA256 = "a73404a9ec872f1213b85238d3b36b8229bb254ae4a7e27c8a04560b9b10af6d"
 
     static var goldenURL: URL {
         URL(fileURLWithPath: #filePath)
