@@ -15,7 +15,7 @@ struct CoachingApp: Identifiable {
     static let others: [CoachingApp] = [
         CoachingApp(id: "6823235453", name: "StuntScope",
                     tagline: "Record a stunt or tumbling pass. The replay opens the moment you stop.",
-                    systemImage: "video.badge.waveform", price: StuntScopeFreePromo.isActive ? "Free right now" : "Free"),
+                    systemImage: "video.badge.waveform", price: ""),
         CoachingApp(id: "6759989262", name: "FormationFlow",
                     tagline: "Plan formations and transitions, animate them, export a printable playbook.",
                     systemImage: "circle.grid.3x3", price: "Free"),
@@ -31,17 +31,8 @@ struct CoachingApp: Identifiable {
     ]
 }
 
-/// The StuntScope "free right now" promo. Its last day is 31 December 2026 on the device's clock;
-/// from 1 January 2027 the announcement stops showing by itself, so a build that is never updated
-/// does not keep saying it after the subscription starts.
-enum StuntScopeFreePromo {
-    static let end = DateComponents(calendar: Calendar(identifier: .gregorian), timeZone: .current,
-                                    year: 2027, month: 1, day: 1).date ?? .distantPast
-    static var isActive: Bool { Date() < end }
-}
-
-/// Pinned on Home until dismissed. StuntScope 1.0 is free on the App Store for a
-/// limited time; a subscription is planned later.
+/// Pinned on Home until dismissed, so people who already have HitRate see
+/// StuntScope without opening More coaching tools.
 struct StuntScopePromoBanner: View {
     @AppStorage("dismissedStuntScopeFreePromo") private var dismissed = false
     @Environment(\.openURL) private var openURL
@@ -49,7 +40,7 @@ struct StuntScopePromoBanner: View {
     private static let storeURL = URL(string: "https://apps.apple.com/app/id6823235453")!
 
     var body: some View {
-        if !dismissed && StuntScopeFreePromo.isActive {
+        if !dismissed {
             HStack(alignment: .center, spacing: 8) {
                 Button { openURL(Self.storeURL) } label: {
                     HStack(alignment: .top, spacing: 12) {
@@ -62,11 +53,11 @@ struct StuntScopePromoBanner: View {
                             Text("StuntScope")
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(Theme.label)
-                            Text("FREE RIGHT NOW")
+                            Text("INSTANT STUNT & TUMBLING REPLAY")
                                 .font(.system(size: 11, weight: .heavy))
                                 .tracking(0.6)
                                 .foregroundStyle(Theme.accent)
-                            Text("Record a stunt or tumbling pass. The replay opens the moment you stop.")
+                            Text("Record a pass. The replay opens the moment you stop.")
                                 .font(.system(size: 13))
                                 .foregroundStyle(Theme.label2)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -75,7 +66,7 @@ struct StuntScopePromoBanner: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("StuntScope, free right now. Opens the App Store.")
+                .accessibilityLabel("StuntScope, instant stunt and tumbling replay. Opens the App Store.")
 
                 Button { dismissed = true } label: {
                     Image(systemName: "xmark")
@@ -135,7 +126,9 @@ struct MoreCoachingAppsView: View {
                                 HStack {
                                     Text(app.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.label)
                                     Spacer()
-                                    Text(app.price).font(Theme.barlow(15, .semibold)).foregroundStyle(Theme.label2)
+                                    if !app.price.isEmpty {
+                                        Text(app.price).font(Theme.barlow(15, .semibold)).foregroundStyle(Theme.label2)
+                                    }
                                 }
                                 Text(app.tagline).font(.system(size: 13)).foregroundStyle(Theme.label2)
                             }
@@ -145,7 +138,9 @@ struct MoreCoachingAppsView: View {
                         .wellBackground(cornerRadius: 14)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(app.name), \(app.price). Opens the App Store.")
+                    .accessibilityLabel(app.price.isEmpty
+                        ? "\(app.name). Opens the App Store."
+                        : "\(app.name), \(app.price). Opens the App Store.")
                 }
 
                 Text("Built at CheerForce San Diego for real practices. Every app works offline with no account.")
