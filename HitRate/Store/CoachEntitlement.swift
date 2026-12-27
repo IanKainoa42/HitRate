@@ -2,14 +2,13 @@ import StoreKit
 import SwiftUI
 import os
 
-/// HitRate Coach — the paid tier, introduced when the app went free (v1.9 /
-/// build 41, Oct 2026). Athletes log, see their dashboard, earn cards and use
+/// HitRate Coach — the paid tier, introduced in v1.9; the app itself went
+/// free on 2026-12-27. Athletes log, see their dashboard, earn cards and use
 /// the watch for free. Coaches pay for the TEAM features: more than one folder,
 /// sharing a folder by join code, homework, and the CSV backup.
 ///
-/// Anyone who installed HitRate before the first free App Store build is
-/// grandfathered into Coach for life — including everyone who paid $2.99 on
-/// builds 36–40 while Coach subscriptions were already in the binary.
+/// Anyone who got HitRate while it was a paid app is grandfathered into Coach
+/// for life. See `CoachGrandfatherPolicy`.
 ///
 /// Rules carried over from FormationFlow's EntitlementManager (IAN-517/544):
 /// - never revoke because `Transaction.currentEntitlements` came back empty —
@@ -67,13 +66,16 @@ final class CoachEntitlement: ObservableObject {
     }
 
     /// Paid-era buyers keep everything. Runs once and caches — the receipt's
-    /// original version never changes.
+    /// original version and purchase date never change.
     private func checkGrandfather() async {
         guard !isGrandfathered else { return }
         guard case .verified(let tx) = try? await AppTransaction.shared else { return }
-        if CoachGrandfatherPolicy.qualifies(originalAppVersion: tx.originalAppVersion) {
+        if CoachGrandfatherPolicy.qualifies(
+            originalAppVersion: tx.originalAppVersion,
+            originalPurchaseDate: tx.originalPurchaseDate
+        ) {
             log.info(
-                "Grandfathered: original build \(tx.originalAppVersion, privacy: .public) < \(CoachGrandfatherPolicy.firstFreeBuild)"
+                "Grandfathered: original build \(tx.originalAppVersion, privacy: .public), purchased \(tx.originalPurchaseDate, privacy: .public)"
             )
             setGrandfathered()
         }
