@@ -6,11 +6,9 @@ competition season (Nov–Apr) is when coaches actually want hit tracking.
 
 ## What's in the code (build 41 / v1.9 — first free App Store build)
 - `Store/CoachGrandfatherPolicy.swift` + `Store/CoachEntitlement.swift` —
-  StoreKit 2. Grandfathers anyone whose `AppTransaction.originalAppVersion`
-  (iOS CFBundleVersion at original install) is **strictly less than 41** — that
-  covers every paid-era install, including builds 36–40 that shipped Coach IAPs
-  while the app was still $2.99. Sandbox / TestFlight / App Review report
-  `"1.0"` here and are never grandfathered. Non-numeric values never qualify.
+  StoreKit 2. Grandfathers everyone who got the app while it was paid (rule at
+  the bottom of this doc). Sandbox / TestFlight / App Review report `"1.0"` and
+  are never grandfathered. Non-numeric values never qualify.
   Never revokes on an empty `currentEntitlements` (offline); only past
   expiry + 3-day grace.
 - `Store/CoachPaywallView.swift` — training-floor register sheet. Yearly
@@ -45,19 +43,18 @@ competition season (Nov–Apr) is when coaches actually want hit tracking.
 - Sandbox tester on a fresh install: second folder → paywall; buy yearly → trial
   starts → share button works; Settings › Subscriptions cancel → still Coach
   until expiry + 3 days.
-- Paid-era production device (original install build 36–40): upgrade to 41 after
-  price goes free → Coach without subscribing. TestFlight can't mimic this
+- Paid-era production device (bought before 2026-12-27): update to 1.12+ → Coach without subscribing. TestFlight can't mimic this
   (`originalAppVersion` is `"1.0"`); trust unit tests + one real device.
 - Airplane mode launch with Coach cached: still Coach.
 
-## Grandfather cutoff rationale
-- **Use build number, not marketing version.** Apple documents iOS
-  `originalAppVersion` as the original **CFBundleVersion**. HitRate uses numeric
-  build numbers (36, 37, … 41), so `Int(build) < firstFreeBuild` is stable.
-- **`firstFreeBuild = 41`** is the first binary listed while the app is free.
-  Anyone who installed at 40 or below (including $2.99 buyers on 36–38) keeps
-  Coach. Installs starting at 41 need a subscription.
-- **Risk:** Very old installs before App Store receipts existed may not resolve
-  `AppTransaction` until network/StoreKit runs; **Restore** re-runs the check.
-  If Apple ever returned a non-numeric production version, those users would not
-  auto-grandfather (same as sandbox `"1.0"` handling) — watch support mail.
+## Grandfather cutoff rationale (rewritten 2026-12-27)
+- **What happened:** step 3 was missed. 1.9 and 1.10 (builds 46, 47) sold at
+  $2.99, so build number alone wrongly shut those buyers out of Coach. The price
+  went free in all 175 storefronts on 2026-12-27 14:25 UTC, with build 47 live.
+- **Rule (1.12 / build 49):** original build < 41, OR `originalPurchaseDate`
+  before 2026-12-29 00:00 UTC. The margin after the price change is deliberate:
+  a few free downloads get Coach so that no buyer is missed.
+- **`"1.0"` and non-numeric versions are rejected before the date check.** Sandbox
+  reports a years-old purchase date; date-first would hide the paywall from App Review.
+- **Risk:** `AppTransaction` may not resolve until network/StoreKit runs. The check
+  repeats every launch, and **Restore** re-runs it.
